@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "server.hpp"
+#include "auth.hpp"
 #include "udp_session.hpp"
 #include "udp_socket.hpp"
 #include "command.hpp"
@@ -41,7 +42,7 @@ UdpSession::Bytes string_to_bytes(std::string_view str)
     return bytes;
 }
 
-std::string process_command(std::string_view income)
+std::string process_command(core::AuthManager& auth, std::string_view income)
 {
     std::string answer{"not implemented\n"};
     try
@@ -50,23 +51,23 @@ std::string process_command(std::string_view income)
         const auto vargs = command.GetArgs();
         if (std::holds_alternative<args::Login>(vargs))
         {
-            // TODO: обработайте команду login
-            [[maybe_unused]] const auto args = std::get<args::Login>(vargs);
+            const core::SessionId id = auth.Login(std::get<args::Login>(vargs));
+            answer = std::to_string(id) + '\n';
         }
         else if (std::holds_alternative<args::Logout>(vargs))
         {
-            // TODO: обработайте команду logout
-            [[maybe_unused]] const auto args = std::get<args::Logout>(vargs);
+            auth.Logout(std::get<args::Logout>(vargs));
+            answer = "ok\n";
         }
         else if (std::holds_alternative<args::Adduser>(vargs))
         {
-            // TODO: обработайте команду adduser
-            [[maybe_unused]] const auto args = std::get<args::Adduser>(vargs);
+            auth.AddUser(std::get<args::Adduser>(vargs));
+            answer = "ok\n";
         }
         else if (std::holds_alternative<args::Deluser>(vargs))
         {
-            // TODO: обработайте команду deluser
-            [[maybe_unused]] const auto args = std::get<args::Deluser>(vargs);
+            auth.DelUser(std::get<args::Deluser>(vargs));
+            answer = "ok\n";
         }
     }
     catch (const std::exception& err)
@@ -78,13 +79,11 @@ std::string process_command(std::string_view income)
 
 } // namespace
 
-Server::Server(std::string_view adminUsername,
-    [[maybe_unused]] std::string_view adminPassword, const int port,
-    const std::atomic<bool>& running)
-    : running_(running), socket_(port), session_(socket_)
+Server::Server(std::string_view adminUsername, std::string_view adminPassword,
+    const int port, const std::atomic<bool>& running)
+    : running_(running), socket_(port), session_(socket_), auth_()
 {
-    // TODO: добавьте администратора с именем и паролем
-    // из параметров конструктора
+    auth_.AddAdmin(adminUsername, adminPassword);
     std::cout << "Add administrator user '" << adminUsername << "/***'\n";
     std::cout << "Listening on port " << port << '\n';
 }
@@ -123,7 +122,7 @@ void Server::ProcessIncome()
     {
         const auto incomeRaw{session_.Receive()};
         const auto income{bytes_to_string(incomeRaw)};
-        const auto outcome{process_command(income)};
+        const auto outcome{process_command(auth_, income)};
         auto outcomeRaw{string_to_bytes(outcome)};
         session_.Reply(outcomeRaw);
     }
