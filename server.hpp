@@ -5,6 +5,7 @@
 
 #include "udp_session.hpp"
 #include "udp_socket.hpp"
+#include "auth.hpp"
 
 namespace auth
 {
@@ -26,6 +27,7 @@ private:
     const std::atomic<bool>& running_;
     UdpSocket socket_;
     UdpSession session_;
+    core::AuthManager auth_;
 };
 
 } // namespace server
